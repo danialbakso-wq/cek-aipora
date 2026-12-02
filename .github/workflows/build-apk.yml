@@ -1,0 +1,47 @@
+name: Build Android APK Otomatis
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    name: Rakit PerisaiCek-AI.apk
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 1. Ambil Kode Proyek
+        uses: actions/checkout@v4
+
+      - name: 2. Siapkan Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: 3. Siapkan Java 17 (Android Build)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: 4. Instal Dependensi Capacitor
+        run: npm install
+
+      - name: 5. Buat Proyek Native Android
+        run: |
+          npx cap add android
+          node scripts/configure-android.js
+          npx cap sync android
+
+      - name: 6. Compile Menjadi File .APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: 7. Sediakan File .APK untuk Diunduh
+        uses: actions/upload-artifact@v4
+        with:
+          name: PerisaiCek-AI-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
