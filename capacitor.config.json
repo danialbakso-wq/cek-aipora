@@ -1,0 +1,9 @@
+{
+  "appId": "com.timmahasiswa.perisaicek",
+  "appName": "PerisaiCek AI",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https",
+    "cleartext": true
+  }
+}

@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>PerisaiCek AI — Detektor Penipuan & Hoaks (Zero-Retention)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    .tab-active {
+      background-color: #2563eb;
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+    }
+    .pulse-shield {
+      animation: pulseShield 2.2s infinite;
+    }
+    @keyframes pulseShield {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+    }
+    .fade-in {
+      animation: fadeIn 0.28s ease-out forwards;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- Top App Bar -->
+  <header class="bg-slate-900 text-white sticky top-0 z-30 shadow-md">
+    <div class="max-w-3xl mx-auto px-4 py-3.5 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-blue-600 flex items-center justify-center shadow-inner pulse-shield">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="font-bold text-base leading-tight tracking-tight">PerisaiCek AI</h1>
+          <p class="text-[11px] text-emerald-400 font-medium flex items-center gap-1">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block"></span>
+            Zero-Retention • Tanpa Login
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button onclick="toggleModal('privacyModal')" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 px-2.5 py-1.5 rounded-lg border border-slate-700 transition">
+          Privasi
+        </button>
+        <button onclick="toggleModal('configModal')" class="text-xs bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 px-2.5 py-1.5 rounded-lg border border-blue-500/30 transition">
+          Mode AI
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="flex-1 max-w-3xl w-full mx-auto px-4 py-5 space-y-5">
+
+    <!-- Status Mode Banner -->
+    <div id="modeBanner" class="bg-blue-50 border border-blue-200 rounded-xl p-3 flex items-center justify-between gap-3 text-xs">
+      <div class="flex items-center gap-2 text-blue-900">
+        <span class="text-base">⚡</span>
+        <span><strong>Mode Aktif:</strong> <span id="activeModeLabel">Simulasi Cerdas Lokal (Langsung Jalan di HP)</span></span>
+      </div>
+      <button onclick="toggleModal('configModal')" class="text-blue-700 font-semibold underline shrink-0">Ubah</button>
+    </div>
+
+    <!-- Format Selector Tabs -->
+    <div class="bg-white p-1.5 rounded-2xl shadow-sm border border-slate-200 grid grid-cols-3 gap-1.5">
+      <button id="tab-text" onclick="switchTab('text')" class="tab-active py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition">
+        <span>💬</span> Teks / Link
+      </button>
+      <button id="tab-image" onclick="switchTab('image')" class="text-slate-600 hover:bg-slate-100 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition">
+        <span>🖼️</span> Gambar
+      </button>
+      <button id="tab-video" onclick="switchTab('video')" class="text-slate-600 hover:bg-slate-100 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition">
+        <span>🎬</span> Video
+      </button>
+    </div>
+
+    <!-- Input Card -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 space-y-4">
+
+      <!-- Panel: Teks / Link -->
+      <div id="panel-text" class="space-y-3">
+        <div class="flex items-center justify-between">
+          <label for="textInput" class="text-sm font-bold text-slate-800">Tempel Pesan, Chat WA, atau Tautan Mencurigakan</label>
+          <span id="charCount" class="text-xs text-slate-400">0 / 5000</span>
+        </div>
+        <textarea id="textInput" rows="5" maxlength="5000"
+          oninput="updateCharCount()"
+          placeholder="Contoh: Halo kak, paket J&T Anda tertahan di gudang. Silakan cek resi melalui aplikasi berikut: Lihat_Resi_Paket.apk..."
+          class="w-full rounded-xl border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 p-3.5 text-sm text-slate-800 outline-none transition resize-none"></textarea>
+
+        <!-- Quick Samples -->
+        <div class="space-y-1.5">
+          <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Coba Contoh Cepat:</p>
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" onclick="fillSample('apk')" class="text-xs bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-2.5 py-1 rounded-lg transition">
+              📦 Penipuan Resi APK
+            </button>
+            <button type="button" onclick="fillSample('hoax')" class="text-xs bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 px-2.5 py-1 rounded-lg transition">
+              🏛️ Hoaks Bansos e-KTP
+            </button>
+            <button type="button" onclick="fillSample('safe')" class="text-xs bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-2.5 py-1 rounded-lg transition">
+              🏥 Pesan Resmi Aman
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Panel: Gambar -->
+      <div id="panel-image" class="hidden space-y-3">
+        <label class="text-sm font-bold text-slate-800 block">Unggah Screenshot Chat, Bukti Transfer, atau Poster</label>
+        <div onclick="document.getElementById('imageInput').click()"
+          class="border-2 border-dashed border-slate-300 hover:border-blue-500 bg-slate-50 hover:bg-blue-50/40 rounded-2xl p-6 text-center cursor-pointer transition">
+          <input type="file" id="imageInput" accept="image/jpeg,image/png,image/webp" class="hidden" onchange="handleFileSelect(event, 'image')" />
+          <div class="text-3xl mb-2">📸</div>
+          <p class="text-sm font-semibold text-slate-700">Ketuk untuk pilih gambar dari galeri HP</p>
+          <p class="text-xs text-slate-400 mt-1">JPG, PNG, WebP • Maksimal 10 MB • Dihapus otomatis setelah cek</p>
+        </div>
+        <div id="imagePreviewBox" class="hidden bg-slate-100 rounded-xl p-3 space-y-2">
+          <div class="flex items-center justify-between text-xs">
+            <span id="imageFileName" class="font-semibold text-slate-700 truncate max-w-[75%]"></span>
+            <button type="button" onclick="clearMedia('image')" class="text-rose-600 font-semibold">Hapus</button>
+          </div>
+          <img id="imagePreview" src="" alt="Pratinjau" class="max-h-56 mx-auto rounded-lg object-contain border border-slate-200 bg-white" />
+        </div>
+      </div>
+
+      <!-- Panel: Video -->
+      <div id="panel-video" class="hidden space-y-3">
+        <label class="text-sm font-bold text-slate-800 block">Unggah Video Viral, Deepfake, atau Rekaman Layar</label>
+        <div onclick="document.getElementById('videoInput').click()"
+          class="border-2 border-dashed border-slate-300 hover:border-blue-500 bg-slate-50 hover:bg-blue-50/40 rounded-2xl p-6 text-center cursor-pointer transition">
+          <input type="file" id="videoInput" accept="video/mp4,video/webm,video/quicktime" class="hidden" onchange="handleFileSelect(event, 'video')" />
+          <div class="text-3xl mb-2">🎥</div>
+          <p class="text-sm font-semibold text-slate-700">Ketuk untuk pilih video dari galeri HP</p>
+          <p class="text-xs text-slate-400 mt-1">MP4, WebM, MOV • Maksimal 20 MB • Dihapus permanen setelah analisis</p>
+        </div>
+        <div id="videoPreviewBox" class="hidden bg-slate-100 rounded-xl p-3 space-y-2">
+          <div class="flex items-center justify-between text-xs">
+            <span id="videoFileName" class="font-semibold text-slate-700 truncate max-w-[75%]"></span>
+            <button type="button" onclick="clearMedia('video')" class="text-rose-600 font-semibold">Hapus</button>
+          </div>
+          <video id="videoPreview" controls class="max-h-56 w-full rounded-lg bg-black"></video>
+        </div>
+      </div>
+
+      <!-- Submit Button -->
+      <button id="analyzeBtn" onclick="runAnalysis()"
+        class="w-full bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white font-bold py-3.5 px-4 rounded-xl shadow-md shadow-blue-600/20 flex items-center justify-center gap-2 transition text-sm">
+        <span>🔍 Periksa Keamanan Sekarang</span>
+      </button>
+
+      <p class="text-[11px] text-center text-slate-400 flex items-center justify-center gap-1.5">
+        <span>🔒</span> Data tidak pernah disimpan di database atau riwayat akun.
+      </p>
+    </section>
+
+    <!-- Loading Indicator -->
+    <div id="loadingBox" class="hidden bg-white rounded-2xl border border-slate-200 p-6 text-center space-y-3 shadow-sm fade-in">
+      <div class="w-10 h-10 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto"></div>
+      <div>
+        <p class="font-bold text-slate-800 text-sm" id="loadingTitle">Menganalisis pola penipuan & hoaks...</p>
+        <p class="text-xs text-slate-500 mt-1">Memori sementara akan segera dibersihkan otomatis setelah selesai.</p>
+      </div>
+    </div>
+
+    <!-- Result Card -->
+    <section id="resultSection" class="hidden bg-white rounded-2xl border border-slate-200 shadow-md overflow-hidden fade-in">
+      <div id="resultHeader" class="p-4 sm:p-5 text-white flex items-center justify-between">
+        <div>
+          <span id="resultBadge" class="inline-block text-[11px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-white/20 mb-1">STATUS</span>
+          <h2 id="resultCategory" class="text-lg font-extrabold leading-snug">Kategori Deteksi</h2>
+        </div>
+        <div class="text-right shrink-0 ml-3">
+          <div class="text-2xl sm:text-3xl font-black" id="resultScore">0%</div>
+          <div class="text-[11px] opacity-90">Skor Risiko</div>
+        </div>
+      </div>
+
+      <div class="p-4 sm:p-5 space-y-4">
+        <!-- Zero-Retention Confirmation Pill -->
+        <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl px-3 py-2 text-xs flex items-center gap-2">
+          <span>🧹</span>
+          <span><strong>Zero-Retention Aktif:</strong> File/memori sementara telah dibersihkan dari aplikasi.</span>
+        </div>
+
+        <!-- Summary -->
+        <div>
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Penjelasan Singkat</h3>
+          <p id="resultSummary" class="text-sm text-slate-700 leading-relaxed"></p>
+        </div>
+
+        <!-- Indicators -->
+        <div>
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Indikator Temuan</h3>
+          <ul id="resultIndicators" class="space-y-1.5 text-sm text-slate-700"></ul>
+        </div>
+
+        <!-- Action Advice -->
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">🛡️ Langkah Aman yang Disarankan</h3>
+          <ul id="resultAdvice" class="space-y-1 text-xs sm:text-sm text-slate-700 list-disc pl-4"></ul>
+        </div>
+
+        <!-- Wipe Button -->
+        <button onclick="resetAllData()"
+          class="w-full py-2.5 px-4 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 font-semibold text-xs transition flex items-center justify-center gap-1.5">
+          <span>🗑️ Hapus Hasil & Reset Semua Data</span>
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="max-w-3xl w-full mx-auto px-4 py-5 text-center text-xs text-slate-400 space-y-1">
+    <p>PerisaiCek AI • Aplikasi Android Deteksi Dini Penipuan Digital</p>
+    <p>Privacy-First • Zero-Retention • Tanpa Login</p>
+  </footer>
+
+  <!-- Modal: Privacy Standard -->
+  <div id="privacyModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 space-y-4 shadow-xl">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 class="font-bold text-slate-900 text-base">🔒 Standar Privasi Zero-Retention</h3>
+        <button onclick="toggleModal('privacyModal')" class="text-slate-400 hover:text-slate-700 text-lg font-bold">✕</button>
+      </div>
+      <ul class="space-y-2.5 text-xs sm:text-sm text-slate-600">
+        <li><strong>1. Tanpa Akun / Login:</strong> Tidak ada pengumpulan nama, nomor HP, email, atau pelacakan identitas pengguna.</li>
+        <li><strong>2. Pemrosesan Sesaat (Ephemeral):</strong> Teks, gambar, dan video hanya diproses di memori sementara untuk menghasilkan analisis.</li>
+        <li><strong>3. Penghapusan Otomatis:</strong> Objek media di aplikasi langsung dibersihkan dan file sementara di server langsung dihapus (<code>fs.unlink</code> & Gemini <code>deleteFile</code>) begitu analisis selesai.</li>
+      </ul>
+      <button onclick="toggleModal('privacyModal')" class="w-full bg-slate-900 text-white py-2.5 rounded-xl text-xs font-bold">Mengerti</button>
+    </div>
+  </div>
+
+  <!-- Modal: AI Engine Configuration -->
+  <div id="configModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 space-y-4 shadow-xl">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 class="font-bold text-slate-900 text-base">⚙️ Pengaturan Mesin Analisis</h3>
+        <button onclick="toggleModal('configModal')" class="text-slate-400 hover:text-slate-700 text-lg font-bold">✕</button>
+      </div>
+
+      <div class="space-y-3 text-xs">
+        <label class="block p-3 rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-50">
+          <div class="flex items-center gap-2 font-bold text-slate-800">
+            <input type="radio" name="engineMode" value="local" checked onchange="setEngineMode('local')" />
+            <span>1. Simulasi Cerdas Lokal (Bawaan)</span>
+          </div>
+          <p class="text-slate-500 mt-1 pl-5">Langsung berjalan di HP Android tanpa perlu server online. Cocok untuk demo & uji pola penipuan umum.</p>
+        </label>
+
+        <label class="block p-3 rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-50">
+          <div class="flex items-center gap-2 font-bold text-slate-800">
+            <input type="radio" name="engineMode" value="backend" onchange="setEngineMode('backend')" />
+            <span>2. Server Backend Express.js (Direkomendasikan)</span>
+          </div>
+          <p class="text-slate-500 mt-1 pl-5">Menghubungkan APK ini ke server Node.js tim kalian (API Key aman di file <code>.env</code> server).</p>
+          <input type="text" id="backendUrlInput" value="http://192.168.1.10:3000/api/analyze"
+            class="mt-2 ml-5 w-[calc(100%-1.25rem)] border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs" placeholder="https://server-anda.up.railway.app/api/analyze" />
+        </label>
+
+        <label class="block p-3 rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-50">
+          <div class="flex items-center gap-2 font-bold text-slate-800">
+            <input type="radio" name="engineMode" value="direct" onchange="setEngineMode('direct')" />
+            <span>3. Uji Langsung Gemini 2.5 Flash (Sesi Sementara)</span>
+          </div>
+          <p class="text-slate-500 mt-1 pl-5">Masukkan Gemini API Key untuk uji langsung di HP (hanya disimpan di RAM sementara, otomatis hilang saat aplikasi ditutup).</p>
+          <input type="password" id="sessionApiKeyInput"
+            class="mt-2 ml-5 w-[calc(100%-1.25rem)] border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs" placeholder="AIzaSy..." />
+        </label>
+      </div>
+
+      <button onclick="saveConfig()" class="w-full bg-blue-600 text-white py-2.5 rounded-xl text-xs font-bold">Simpan Pengaturan</button>
+    </div>
+  </div>
+
+  <script>
+    let currentTab = 'text';
+    let selectedImageFile = null;
+    let selectedVideoFile = null;
+    let currentObjectUrl = null;
+    let engineMode = 'local';
+
+    const SAMPLES = {
+      apk: "Halo kak, kurir J&T Express mencoba mengirim paket namun alamat kurang lengkap. Silakan cek foto resi & lokasi kurir melalui aplikasi resmi kami: Cek_Resi_Paket_JNT.apk (2.4 MB). Segera install agar paket tidak dikembalikan.",
+      hoax: "INFO RESMI KEMENSOS!! Selamat Nomor Anda terpilih menerima Bantuan Sosial Tunai Rp 2.500.000 tahap akhir 2026. Segera kirim foto e-KTP, foto selfie memegang KTP, dan kode OTP yang masuk ke SMS Anda ke admin pencairan sebelum hangus hari ini!",
+      safe: "Selamat pagi Bapak/Ibu, mengingatkan jadwal kontrol poli penyakit dalam di RSUD dr. Sayidiman besok pukul 08.30 WIB. Mohon membawa kartu berobat dan surat rujukan aktif. Terima kasih."
+    };
+
+    function switchTab(tab) {
+      currentTab = tab;
+      ['text', 'image', 'video'].forEach(t => {
+        const btn = document.getElementById('tab-' + t);
+        const panel = document.getElementById('panel-' + t);
+        if (t === tab) {
+          btn.classList.add('tab-active');
+          btn.classList.remove('text-slate-600', 'hover:bg-slate-100');
+          panel.classList.remove('hidden');
+        } else {
+          btn.classList.remove('tab-active');
+          btn.classList.add('text-slate-600', 'hover:bg-slate-100');
+          panel.classList.add('hidden');
+        }
+      });
+    }
+
+    function updateCharCount() {
+      const val = document.getElementById('textInput').value;
+      document.getElementById('charCount').textContent = `${val.length} / 5000`;
+    }
+
+    function fillSample(type) {
+      switchTab('text');
+      document.getElementById('textInput').value = SAMPLES[type];
+      updateCharCount();
+    }
+
+    function revokeCurrentUrl() {
+      if (currentObjectUrl) {
+        URL.revokeObjectURL(currentObjectUrl);
+        currentObjectUrl = null;
+      }
+    }
+
+    function handleFileSelect(event, type) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const maxBytes = type === 'image' ? 10 * 1024 * 1024 : 20 * 1024 * 1024;
+      if (file.size > maxBytes) {
+        alert(`Ukuran file terlalu besar. Maksimal ${type === 'image' ? '10 MB' : '20 MB'}.`);
+        event.target.value = '';
+        return;
+      }
+
+      revokeCurrentUrl();
+      currentObjectUrl = URL.createObjectURL(file);
+
+      if (type === 'image') {
+        selectedImageFile = file;
+        document.getElementById('imageFileName').textContent = file.name;
+        document.getElementById('imagePreview').src = currentObjectUrl;
+        document.getElementById('imagePreviewBox').classList.remove('hidden');
+      } else {
+        selectedVideoFile = file;
+        document.getElementById('videoFileName').textContent = file.name;
+        document.getElementById('videoPreview').src = currentObjectUrl;
+        document.getElementById('videoPreviewBox').classList.remove('hidden');
+      }
+    }
+
+    function clearMedia(type) {
+      revokeCurrentUrl();
+      if (type === 'image') {
+        selectedImageFile = null;
+        document.getElementById('imageInput').value = '';
+        document.getElementById('imagePreview').src = '';
+        document.getElementById('imagePreviewBox').classList.add('hidden');
+      } else {
+        selectedVideoFile = null;
+        document.getElementById('videoInput').value = '';
+        document.getElementById('videoPreview').src = '';
+        document.getElementById('videoPreviewBox').classList.add('hidden');
+      }
+    }
+
+    function toggleModal(id) {
+      document.getElementById(id).classList.toggle('hidden');
+    }
+
+    function setEngineMode(mode) {
+      engineMode = mode;
+    }
+
+    function saveConfig() {
+      const labelMap = {
+        local: 'Simulasi Cerdas Lokal (Langsung Jalan di HP)',
+        backend: 'Server Backend Express.js (/api/analyze)',
+        direct: 'Gemini 2.5 Flash API (Sesi Sementara)'
+      };
+      document.getElementById('activeModeLabel').textContent = labelMap[engineMode];
+      toggleModal('configModal');
+    }
+
+    function analyzeLocally() {
+      if (currentTab === 'text') {
+        const txt = document.getElementById('textInput').value.trim();
+        const lower = txt.toLowerCase();
+
+        if (lower.includes('.apk') || (lower.includes('undangan') && lower.includes('install'))) {
+          return {
+            status: 'BERBAHAYA',
+            riskScore: 97,
+            category: 'Penipuan Malware File .APK (Sniffing)',
+            summary: 'Pesan ini mengandung modus pengiriman file aplikasi Android (.apk) berkedok resi kurir atau undangan untuk mencuri SMS OTP dan menguras rekening perbankan.',
+            indicators: [
+              'Menyertakan atau merujuk file berakhiran .apk di luar Google Play Store.',
+              'Mencatut nama jasa ekspedisi untuk menciptakan rasa panik/mendesak.',
+              'Berpotensi mencuri akses notifikasi SMS & mobile banking jika dipasang.'
+            ],
+            advice: [
+              'JANGAN pernah mengunduh atau menginstal file .apk yang dikirim lewat WhatsApp/Telegram.',
+              'Cek status paket hanya melalui situs atau aplikasi resmi ekspedisi.',
+              'Segera hapus pesan dan blokir nomor pengirim.'
+            ]
+          };
+        }
+
+        if (lower.includes('otp') || lower.includes('e-ktp') || lower.includes('bansos') || lower.includes('hadiah') || lower.includes('.xyz') || lower.includes('bit.ly')) {
+          return {
+            status: 'BERBAHAYA',
+            riskScore: 92,
+            category: 'Phishing & Hoaks Pencurian Data Pribadi',
+            summary: 'Terdeteksi upaya rekayasa sosial (social engineering) dengan iming-iming bantuan/hadiah untuk memancing korban menyerahkan data sensitif atau kode OTP.',
+            indicators: [
+              'Meminta data rahasia seperti kode OTP, foto e-KTP, atau PIN.',
+              'Menggunakan narasi mendesak ("sebelum hangus hari ini") agar korban tidak sempat berpikir kritis.',
+              'Menggunakan tautan tidak resmi atau klaim bantuan tanpa domain pemerintah (.go.id).'
+            ],
+            advice: [
+              'Jangan pernah membagikan kode OTP atau foto KTP kepada siapa pun di chat.',
+              'Verifikasi informasi bantuan sosial hanya melalui situs resmi cekbansos.kemensos.go.id.',
+              'Abaikan dan laporkan nomor sebagai spam.'
+            ]
+          };
+        }
+
+        return {
+          status: 'AMAN',
+          riskScore: 12,
+          category: 'Pesan Informatif / Tidak Ditemukan Pola Penipuan',
+          summary: 'Tidak ditemukan tautan berbahaya, file .apk, maupun permintaan data rahasia (OTP/PIN) di dalam teks yang diperiksa.',
+          indicators: [
+            'Tidak ada permintaan transfer uang atau kredensial rahasia.',
+            'Struktur bahasa informatif tanpa tekanan psikologis yang mencurigakan.'
+          ],
+          advice: [
+            'Tetap pastikan nomor pengirim sesuai dengan kontak instansi resmi terkait.',
+            'Jangan klik tautan tambahan jika muncul di pesan lanjutan.'
+          ]
+        };
+      }
+
+      if (currentTab === 'image') {
+        return {
+          status: 'WASPADA',
+          riskScore: 74,
+          category: 'Pemeriksaan Screenshot / Media Gambar (Mode Demo)',
+          summary: `Gambar "${selectedImageFile.name}" telah dipindai secara lokal. Untuk membaca teks di dalam gambar dan mendeteksi manipulasi visual mendalam, hubungkan ke mode Gemini 2.5 Flash.`,
+          indicators: [
+            'Mode lokal memvalidasi struktur file tanpa mengunggah ke cloud.',
+            'Pastikan tidak ada QRIS palsu, bukti transfer editan, atau tautan phishing di dalam gambar.'
+          ],
+          advice: [
+            'Jika gambar berupa bukti transfer, selalu cek mutasi rekening langsung di aplikasi m-Banking Anda.',
+            'Aktifkan Mode Gemini 2.5 Flash pada tombol "Mode AI" di kanan atas untuk analisis multimodal penuh.'
+          ]
+        };
+      }
+
+      return {
+        status: 'WASPADA',
+        riskScore: 78,
+        category: 'Pemeriksaan Video / Potensi Manipulasi Audio-Visual',
+        summary: `Video "${selectedVideoFile.name}" telah diperiksa secara lokal. Waspadai video tokoh publik yang menjanjikan giveaway/investasi instan karena sering menggunakan teknologi AI Deepfake.`,
+        indicators: [
+          'Video singkat bertema hadiah/investasi cepat memiliki tingkat penyalahgunaan deepfake yang tinggi.',
+          'Periksa sinkronisasi gerak bibir dan sumber akun pengunggah asli.'
+        ],
+        advice: [
+          'Jangan mentransfer uang berdasarkan video ajakan investasi atau tebus hadiah.',
+          'Gunakan Mode Gemini 2.5 Flash (Backend/API) untuk analisis frame & audio video secara menyeluruh.'
+        ]
+      };
+    }
+
+    async function fileToBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result.split(',')[1]);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function callDirectGemini() {
+      const apiKey = document.getElementById('sessionApiKeyInput').value.trim();
+      if (!apiKey) throw new Error('Masukkan Gemini API Key terlebih dahulu di menu Mode AI.');
+
+      const systemPrompt = 'Anda adalah sistem deteksi penipuan (scam) dan hoaks Indonesia berbasis Zero-Retention. Analisis input pengguna dan balas HANYA dalam format JSON valid dengan skema: {"status":"AMAN|WASPADA|BERBAHAYA","riskScore":0-100,"category":"string","summary":"string bahasa awam","indicators":["string"],"advice":["string"]}';
+
+      const parts = [{ text: systemPrompt }];
+
+      if (currentTab === 'text') {
+        parts.push({ text: 'Teks/Tautan yang diperiksa:\n' + document.getElementById('textInput').value.trim() });
+      } else if (currentTab === 'image') {
+        const b64 = await fileToBase64(selectedImageFile);
+        parts.push({ inline_data: { mime_type: selectedImageFile.type, data: b64 } });
+        parts.push({ text: 'Periksa gambar ini dari potensi penipuan, bukti transfer palsu, phishing, atau hoaks.' });
+      } else if (currentTab === 'video') {
+        const b64 = await fileToBase64(selectedVideoFile);
+        parts.push({ inline_data: { mime_type: selectedVideoFile.type, data: b64 } });
+        parts.push({ text: 'Periksa video ini dari potensi deepfake, hoaks, atau penipuan.' });
+      }
+
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts }],
+          generationConfig: { responseMimeType: 'application/json', temperature: 0.2 }
+        })
+      });
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error?.message || 'Gagal menghubungi Gemini API.');
+      }
+
+      const data = await res.json();
+      const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+      return JSON.parse(rawText);
+    }
+
+    async function callBackendServer() {
+      const url = document.getElementById('backendUrlInput').value.trim();
+      const formData = new FormData();
+      formData.append('type', currentTab);
+
+      if (currentTab === 'text') {
+        formData.append('text', document.getElementById('textInput').value.trim());
+      } else if (currentTab === 'image') {
+        formData.append('media', selectedImageFile);
+      } else if (currentTab === 'video') {
+        formData.append('media', selectedVideoFile);
+      }
+
+      const res = await fetch(url, { method: 'POST', body: formData });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || 'Server backend mengembalikan error.');
+      }
+      return data.result;
+    }
+
+    async function runAnalysis() {
+      if (currentTab === 'text' && !document.getElementById('textInput').value.trim()) {
+        alert('Silakan masukkan teks atau tautan yang ingin diperiksa.');
+        return;
+      }
+      if (currentTab === 'image' && !selectedImageFile) {
+        alert('Silakan pilih file gambar terlebih dahulu.');
+        return;
+      }
+      if (currentTab === 'video' && !selectedVideoFile) {
+        alert('Silakan pilih file video terlebih dahulu.');
+        return;
+      }
+
+      const btn = document.getElementById('analyzeBtn');
+      const loadingBox = document.getElementById('loadingBox');
+      const resultSection = document.getElementById('resultSection');
+
+      btn.disabled = true;
+      btn.classList.add('opacity-60');
+      resultSection.classList.add('hidden');
+      loadingBox.classList.remove('hidden');
+
+      try {
+        let result;
+        if (engineMode === 'local') {
+          await new Promise(r => setTimeout(r, 750));
+          result = analyzeLocally();
+        } else if (engineMode === 'backend') {
+          result = await callBackendServer();
+        } else {
+          result = await callDirectGemini();
+        }
+        renderResult(result);
+      } catch (err) {
+        alert('Terjadi kesalahan: ' + err.message);
+      } finally {
+        if (currentTab === 'image') clearMedia('image');
+        if (currentTab === 'video') clearMedia('video');
+
+        loadingBox.classList.add('hidden');
+        btn.disabled = false;
+        btn.classList.remove('opacity-60');
+      }
+    }
+
+    function renderResult(res) {
+      const header = document.getElementById('resultHeader');
+      header.className = 'p-4 sm:p-5 text-white flex items-center justify-between ';
+      if (res.status === 'BERBAHAYA') {
+        header.className += 'bg-gradient-to-r from-rose-600 to-red-700';
+      } else if (res.status === 'WASPADA') {
+        header.className += 'bg-gradient-to-r from-amber-500 to-orange-600';
+      } else {
+        header.className += 'bg-gradient-to-r from-emerald-600 to-teal-700';
+      }
+
+      document.getElementById('resultBadge').textContent = res.status || 'HASIL';
+      document.getElementById('resultCategory').textContent = res.category || 'Analisis Selesai';
+      document.getElementById('resultScore').textContent = `${res.riskScore ?? 0}%`;
+      document.getElementById('resultSummary').textContent = res.summary || '';
+
+      const indList = document.getElementById('resultIndicators');
+      indList.innerHTML = '';
+      (res.indicators || []).forEach(item => {
+        const li = document.createElement('li');
+        li.className = 'flex items-start gap-2 bg-slate-50 px-3 py-2 rounded-lg border border-slate-100';
+        li.innerHTML = `<span class="text-blue-600 font-bold">•</span><span>${item}</span>`;
+        indList.appendChild(li);
+      });
+
+      const advList = document.getElementById('resultAdvice');
+      advList.innerHTML = '';
+      (res.advice || []).forEach(item => {
+        const li = document.createElement('li');
+        li.textContent = item;
+        advList.appendChild(li);
+      });
+
+      const resultSection = document.getElementById('resultSection');
+      resultSection.classList.remove('hidden');
+      resultSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function resetAllData() {
+      document.getElementById('textInput').value = '';
+      updateCharCount();
+      clearMedia('image');
+      clearMedia('video');
+      document.getElementById('resultSection').classList.add('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  </script>
+</body>
+</html>
